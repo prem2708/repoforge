@@ -1,0 +1,11 @@
+name = "repoforge-backend"
+main = "backend/packages/worker/src/index.ts"
+compatibility_date = "2025-02-14"
+
+[vars]
+RUNNER_WORKFLOW_FILE = "pipeline.yml"
+MAINTENANCE_WORKFLOW_FILE = "maintenance.yml"
+RUNNER_REF = "main"
+
+[triggers]
+crons = ["0 3 * * *"]
