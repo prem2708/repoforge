@@ -12,14 +12,18 @@ import {
   type TaskOutput,
 } from "@repoforge/shared";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Download,
+  ExternalLink,
   FileCode2,
+  RefreshCw,
   Terminal,
   XCircle,
 } from "lucide-react";
+import type { LiveRunnerActivity } from "@/lib/runner-status";
 import { RunStatusBadge, StageStatusBadge } from "./status-badge";
 import { TaskCard } from "./task-card";
 import { ArchitectureView } from "./architecture-view";
@@ -56,6 +60,7 @@ export interface RunDetailPayload {
     logExcerpt: string | null;
   } | null;
   tasks: TaskOutput[];
+  runnerActivity?: LiveRunnerActivity | null;
 }
 
 export function RunDetailClient({ initialRun }: { initialRun: RunDetailPayload }) {
@@ -63,11 +68,24 @@ export function RunDetailClient({ initialRun }: { initialRun: RunDetailPayload }
   const [tab, setTab] = useState<"tasks" | "architecture" | "logs">("tasks");
   const [architecture, setArchitecture] = useState<ArchitectureMap | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState<number>(() =>
+    Math.max(0, Math.round((Date.now() - new Date(initialRun.createdAt).getTime()) / 1000))
+  );
 
   const isBusy =
     run.status === "QUEUED" ||
     run.status === "RUNNING" ||
     run.status === "RATE_LIMITED";
+
+  useEffect(() => {
+    if (!isBusy) return;
+    const t = setInterval(() => {
+      setElapsedSec(
+        Math.max(0, Math.round((Date.now() - new Date(run.createdAt).getTime()) / 1000))
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isBusy, run.createdAt]);
 
   const refreshRun = useCallback(async () => {
     try {
@@ -185,13 +203,74 @@ export function RunDetailClient({ initialRun }: { initialRun: RunDetailPayload }
         </div>
       )}
 
-      {run.errorMessage && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
-          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
-          <div>
-            <div className="font-semibold">{run.errorCode ?? "RUN_ERROR"}</div>
-            <p className="mt-0.5 text-rose-200/90">{run.errorMessage}</p>
+      {isBusy && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-sm">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2 font-medium text-indigo-100">
+                <Activity className="h-4 w-4 text-indigo-300" />
+                <span>
+                  {run.runnerActivity?.jobName
+                    ? `${run.runnerActivity.jobName}${run.runnerActivity.stepName ? ` — ${run.runnerActivity.stepName}` : ""}`
+                    : run.status === "QUEUED"
+                      ? "Waiting for GitHub Actions runner to start..."
+                      : "Pipeline is actively running..."}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs text-indigo-200/80">
+                Elapsed: {Math.floor(elapsedSec / 60)}m {elapsedSec % 60}s · Auto-refreshing every 2.5s
+              </div>
+            </div>
           </div>
+
+          <div className="flex items-center gap-2">
+            {run.runnerActivity?.htmlUrl && (
+              <a
+                href={run.runnerActivity.htmlUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-950/60 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-900/60"
+              >
+                View Live Runner Logs
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={refreshRun}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+          </div>
+        </div>
+      )}
+
+      {run.errorMessage && (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+          <div className="flex items-start gap-2.5">
+            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+            <div>
+              <div className="font-semibold">{run.errorCode ?? "RUN_ERROR"}</div>
+              <p className="mt-0.5 text-rose-200/90">{run.errorMessage}</p>
+            </div>
+          </div>
+          {run.runnerActivity?.htmlUrl && (
+            <a
+              href={run.runnerActivity.htmlUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-950/50 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/50"
+            >
+              Open Runner Logs
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
         </div>
       )}
 

@@ -7,6 +7,7 @@ import { NewRunForm } from "@/components/new-run-form";
 import { RunStatusBadge } from "@/components/status-badge";
 import { prisma } from "@/lib/prisma";
 import { getQuotaStatus } from "@/lib/quota";
+import { getRunnerReadinessSummary } from "@/lib/runner-status";
 import { shortSha } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function DashboardPage() {
   if (!userId) redirect("/sign-in");
 
   // Run all lookups in a single parallel batch
-  const [quota, existingUser, recentRuns] = await Promise.all([
+  const [quota, existingUser, recentRuns, runnerHealth] = await Promise.all([
     getQuotaStatus(userId),
     prisma.user.findUnique({
       where: { id: userId },
@@ -35,6 +36,7 @@ export default async function DashboardPage() {
         _count: { select: { tasks: true } },
       },
     }),
+    getRunnerReadinessSummary(),
   ]);
 
   if (!existingUser) {
@@ -58,6 +60,24 @@ export default async function DashboardPage() {
     <div className="min-h-screen bg-zinc-950">
       <Navbar />
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold text-zinc-50">Task Factory Dashboard</h1>
+          <div
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+              runnerHealth.ready
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                runnerHealth.ready ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            />
+            {runnerHealth.label}
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700">
             <div className="text-xs text-zinc-400">Your Daily Runs</div>

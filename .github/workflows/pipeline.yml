@@ -155,3 +155,11 @@ jobs:
           CALLBACK_TOKEN: ${{ inputs.callbackToken }}
           ARTIFACTS_DIR: ${{ runner.temp }}/repoforge-artifacts
         run: node packages/pipeline/dist/cli.js
+
+      - name: Notify failure callback if pipeline crashed before DB update
+        if: failure() && inputs.callbackUrl != '' && inputs.callbackToken != ''
+        run: |
+          curl -fsS -X POST "${{ inputs.callbackUrl }}" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ inputs.callbackToken }}" \
+            -d '{"status":"FAILED","errorMessage":"GitHub Actions Job B failed. Check repository Actions secrets and workflow logs."}' || true

@@ -8,6 +8,7 @@ import {
 } from "@/components/run-detail-client";
 import { prisma } from "@/lib/prisma";
 import { mapDbTasksToOutputs } from "@/lib/export";
+import { fetchLiveRunnerActivity } from "@/lib/runner-status";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,15 @@ export default async function RunDetailPage(context: {
   if (!run || run.userId !== userId) {
     notFound();
   }
+
+  const isActive =
+    run.status === "QUEUED" ||
+    run.status === "RUNNING" ||
+    run.status === "RATE_LIMITED";
+  const runnerActivity =
+    isActive || run.status === "FAILED"
+      ? await fetchLiveRunnerActivity(run.createdAt)
+      : null;
 
   const initialRun: RunDetailPayload = {
     id: run.id,
@@ -65,6 +75,7 @@ export default async function RunDetailPage(context: {
         }
       : null,
     tasks: mapDbTasksToOutputs(run.tasks, run.commitSha ?? "unknown"),
+    runnerActivity,
   };
 
   return (
