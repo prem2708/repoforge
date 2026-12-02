@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+dist/
+packages/*/dist/
+.env
+.env.local
+.env*.local
+artifacts/
+playwright-report/
+test-results/
+tsconfig.tsbuildinfo
+*.tsbuildinfo
