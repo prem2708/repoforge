@@ -93,13 +93,14 @@ const worker: ExportedHandler<Env> = {
       });
     }
 
-    if (url.pathname === "/health" && req.method === "GET") {
+    if ((url.pathname === "/" || url.pathname === "/health") && req.method === "GET") {
       return json(
         {
           ok: true,
           service: "repoforge-backend",
           runtime: "cloudflare-worker",
           runnerConfigured: Boolean(env.GITHUB_DISPATCH_TOKEN && env.RUNNER_REPO),
+          endpoints: ["GET /health", "POST /dispatch", "POST /ai/prompt-guard"],
         },
         200,
         corsOrigin
