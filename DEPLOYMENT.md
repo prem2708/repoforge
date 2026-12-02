@@ -10,7 +10,7 @@
 
 ## Step 1: Push `backend/` to a Public GitHub Repository
 
-1. Create a public repo on GitHub (e.g. `YOUR_USER/repoforge-runner`).
+1. Use your public repo on GitHub (`prem2708/repoforge`), which already has `.github/workflows/pipeline.yml` at the root.
 2. Push `backend/` to it:
    ```powershell
    cd c:\Users\Hp\Desktop\hackathon\backend
@@ -25,7 +25,7 @@
    - `DATABASE_URL` (your Neon pooled URL)
    - `DIRECT_URL` (your Neon unpooled URL)
    - `GROQ_API_KEY` (your Groq API key)
-4. Create a GitHub Fine-Grained Personal Access Token (`GITHUB_DISPATCH_TOKEN`) with **Actions: Read and write** permission scoped only to `YOUR_USER/repoforge-runner`.
+4. Create a GitHub Fine-Grained Personal Access Token (`GITHUB_DISPATCH_TOKEN`) with **Actions: Read and write** and **Contents: Read** permissions scoped to `prem2708/repoforge`.
 
 ---
 
@@ -45,7 +45,7 @@
    npx wrangler secret put RUNNER_REPO
    npx wrangler secret put GROQ_API_KEY
    ```
-   *(Enter `YOUR_USER/repoforge-runner` when prompted for `RUNNER_REPO`.)*
+   *(Enter `prem2708/repoforge` when prompted for `RUNNER_REPO`.)*
 3. Deploy to Cloudflare Workers:
    ```powershell
    npx wrangler deploy

@@ -4,6 +4,7 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "env": {
-    "BACKEND_WORKER_URL": "https://repoforge.preminnovator2708.workers.dev"
+    "BACKEND_WORKER_URL": "https://repoforge.preminnovator2708.workers.dev",
+    "RUNNER_REPO": "prem2708/repoforge"
   }
 }

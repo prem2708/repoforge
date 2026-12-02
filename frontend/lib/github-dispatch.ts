@@ -227,7 +227,7 @@ export async function dispatchRunnerWorkflow(
 
   // 2. Direct GitHub Actions workflow_dispatch fallback
   const token = process.env.GITHUB_DISPATCH_TOKEN;
-  const runnerRepo = process.env.RUNNER_REPO;
+  const runnerRepo = process.env.RUNNER_REPO || "prem2708/repoforge";
   const workflowFile = process.env.RUNNER_WORKFLOW_FILE ?? "pipeline.yml";
   const ref = process.env.RUNNER_REF ?? "main";
 
