@@ -176,7 +176,9 @@ async function runLocalRunnerBackground(input: DispatchPipelineInput): Promise<v
 export async function dispatchRunnerWorkflow(
   input: DispatchPipelineInput
 ): Promise<{ dispatched: boolean; mode: "cloudflare" | "github" | "local" }> {
-  const workerUrl = process.env.BACKEND_WORKER_URL;
+  const workerUrl =
+    process.env.BACKEND_WORKER_URL ||
+    "https://repoforge.preminnovator2708.workers.dev";
   const workerSecret = process.env.BACKEND_WORKER_SECRET;
   const appBaseUrl = process.env.APP_BASE_URL ?? "";
 
@@ -191,7 +193,7 @@ export async function dispatchRunnerWorkflow(
 
   // 1. Prefer Cloudflare Worker backend gateway when configured
   if (!isPlaceholder(workerUrl) && !isPlaceholder(workerSecret)) {
-    const endpoint = `${workerUrl!.replace(/\/$/, "")}/dispatch`;
+    const endpoint = `${workerUrl.replace(/\/$/, "")}/dispatch`;
     const res = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -239,8 +241,11 @@ export async function dispatchRunnerWorkflow(
       await runLocalRunnerBackground(input);
       return { dispatched: true, mode: "local" };
     }
+    const missing: string[] = [];
+    if (isPlaceholder(workerSecret)) missing.push("BACKEND_WORKER_SECRET");
+    if (isPlaceholder(workerUrl)) missing.push("BACKEND_WORKER_URL");
     throw new Error(
-      "Configure BACKEND_WORKER_URL + BACKEND_WORKER_SECRET (Cloudflare) or GITHUB_DISPATCH_TOKEN + RUNNER_REPO."
+      `Missing ${missing.join(", ")} in Vercel Environment Variables (redeploy after adding).`
     );
   }
 
