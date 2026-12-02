@@ -1,0 +1,157 @@
+name: RepoForge Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      runId:
+        required: true
+        type: string
+      repoUrl:
+        required: true
+        type: string
+      commitSha:
+        required: false
+        type: string
+        default: ""
+      branch:
+        required: false
+        type: string
+        default: ""
+      testCommand:
+        required: false
+        type: string
+        default: ""
+      overrideBaseline:
+        required: false
+        type: string
+        default: "false"
+      mode:
+        required: false
+        type: string
+        default: "full"
+      regenerateOrdinal:
+        required: false
+        type: string
+        default: ""
+      regenerateReason:
+        required: false
+        type: string
+        default: ""
+      callbackUrl:
+        required: false
+        type: string
+        default: ""
+      callbackToken:
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repoforge-runner-pool
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  sandbox:
+    name: Job A - Untrusted Sandbox (No Secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout runner
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runner dependencies
+        run: npm ci
+
+      - name: Build shared and sandbox packages
+        run: |
+          npm run build --workspace=@repoforge/shared
+          npm run build --workspace=@repoforge/sandbox
+
+      - name: Execute sandbox ingestion, scan, and baseline tests
+        env:
+          REPO_URL: ${{ inputs.repoUrl }}
+          COMMIT_SHA: ${{ inputs.commitSha }}
+          BRANCH: ${{ inputs.branch }}
+          TEST_COMMAND: ${{ inputs.testCommand }}
+          ARTIFACTS_DIR: ${{ runner.temp }}/repoforge-artifacts
+        run: node packages/sandbox/dist/cli.js
+
+      - name: Upload sanitized snapshot and baseline report
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoforge-sandbox-${{ inputs.runId }}
+          path: ${{ runner.temp }}/repoforge-artifacts
+          retention-days: 1
+
+  pipeline:
+    name: Job B - AI Task Factory Pipeline
+    needs: sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout runner
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Cache HuggingFace embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-embedder-${{ runner.os }}-all-MiniLM-L6-v2
+
+      - name: Install runner dependencies
+        run: npm ci
+
+      - name: Generate Prisma client and build pipeline
+        run: |
+          npm run prisma:generate
+          npm run build --workspace=@repoforge/shared
+          npm run build --workspace=@repoforge/pipeline
+
+      - name: Download sandbox artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: repoforge-sandbox-${{ inputs.runId }}
+          path: ${{ runner.temp }}/repoforge-artifacts
+
+      - name: Execute AI pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_LARGE_MODEL: ${{ vars.GROQ_LARGE_MODEL || 'openai/gpt-oss-120b' }}
+          GROQ_SMALL_MODEL: ${{ vars.GROQ_SMALL_MODEL || 'openai/gpt-oss-20b' }}
+          RUN_ID: ${{ inputs.runId }}
+          OVERRIDE_BASELINE: ${{ inputs.overrideBaseline }}
+          PIPELINE_MODE: ${{ inputs.mode }}
+          REGENERATE_ORDINAL: ${{ inputs.regenerateOrdinal }}
+          REGENERATE_REASON: ${{ inputs.regenerateReason }}
+          CALLBACK_URL: ${{ inputs.callbackUrl }}
+          CALLBACK_TOKEN: ${{ inputs.callbackToken }}
+          ARTIFACTS_DIR: ${{ runner.temp }}/repoforge-artifacts
+        run: node packages/pipeline/dist/cli.js
