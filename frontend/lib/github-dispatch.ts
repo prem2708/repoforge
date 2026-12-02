@@ -241,11 +241,8 @@ export async function dispatchRunnerWorkflow(
       await runLocalRunnerBackground(input);
       return { dispatched: true, mode: "local" };
     }
-    const missing: string[] = [];
-    if (isPlaceholder(workerSecret)) missing.push("BACKEND_WORKER_SECRET");
-    if (isPlaceholder(workerUrl)) missing.push("BACKEND_WORKER_URL");
     throw new Error(
-      `Missing ${missing.join(", ")} in Vercel Environment Variables (redeploy after adding).`
+      "Pipeline dispatch is not configured on Vercel. Add GITHUB_DISPATCH_TOKEN + RUNNER_REPO (or BACKEND_WORKER_SECRET matching your Cloudflare Worker) in Vercel Environment Variables, then redeploy."
     );
   }
 
