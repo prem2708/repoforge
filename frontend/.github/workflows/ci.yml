@@ -1,0 +1,34 @@
+name: RepoForge Web CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install runner shared package
+        working-directory: backend
+        run: npm ci && npm run build --workspace=@repoforge/shared
+      - name: Install and check web app
+        working-directory: frontend
+        env:
+          DATABASE_URL: postgresql://user:pass@localhost:5432/db
+          DIRECT_URL: postgresql://user:pass@localhost:5432/db
+        run: |
+          npm ci
+          npx prisma validate
+          npx prisma generate
+          npm run typecheck
+          npm run lint
+          npm test
