@@ -1,0 +1,149 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL") // Neon pooled connection
+  directUrl  = env("DIRECT_URL")   // Neon direct connection for migrations
+  extensions = [vector]
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  BASELINE_FAILED
+  RATE_LIMITED
+  FAILED
+  COMPLETED
+}
+
+enum StageName {
+  INGESTION
+  CODEBASE_INTELLIGENCE
+  BASELINE_VERIFICATION
+  FEATURE_DISCOVERY
+  TASK_GENERATION
+  DIVERSITY_VALIDATION
+  PACKAGING
+}
+
+enum StageStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+model User {
+  id              String   @id // Clerk user ID
+  email           String?
+  name            String?
+  role            String?
+  organization    String?
+  bio             String?
+  defaultBranch   String?
+  preferredExport String?  @default("zip")
+  createdAt       DateTime @default(now())
+  runs            Run[]
+}
+
+model Run {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id])
+  repoUrl          String
+  commitSha        String?
+  branch           String?
+  testCommand      String?
+  overrideBaseline Boolean          @default(false)
+  status           RunStatus        @default(QUEUED)
+  errorCode        String?
+  errorMessage     String?
+  tokenUsage       Int              @default(0)
+  createdAt        DateTime         @default(now())
+  completedAt      DateTime?
+  stages           StageEvent[]
+  architecture     ArchitectureMap?
+  baseline         BaselineReport?
+  tasks            Task[]
+  exports          Export[]
+
+  @@index([userId, createdAt])
+  @@index([repoUrl, commitSha, status])
+}
+
+model StageEvent {
+  id        String      @id @default(cuid())
+  runId     String
+  run       Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stage     StageName
+  status    StageStatus
+  message   String?
+  startedAt DateTime    @default(now())
+  endedAt   DateTime?
+
+  @@index([runId])
+}
+
+model ArchitectureMap {
+  id    String @id @default(cuid())
+  runId String @unique
+  run   Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  data  Json
+}
+
+model BaselineReport {
+  id          String  @id @default(cuid())
+  runId       String  @unique
+  run         Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  passed      Boolean
+  testCommand String?
+  passedCount Int?
+  failedCount Int?
+  durationMs  Int?
+  logExcerpt  String?
+}
+
+model Task {
+  id                     String                      @id @default(cuid())
+  runId                  String
+  run                    Run                         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  ordinal                Int // 1..5 (TASK-001 ...)
+  title                  String
+  category               String                      @default("New Feature")
+  description            String
+  expectedBehavior       Json
+  acceptanceCriteria     Json
+  repositoryContext      Json
+  implementationHints    Json
+  dependencies           Json
+  validationRequirements Json
+  validationNotes        Json                        @default("[]")
+  baselineWarning        Boolean                     @default(false)
+  qualityScore           Float?
+  diversityScore         Float?
+  embedding              Unsupported("vector(384)")?
+  status                 String                      @default("ACTIVE") // ACTIVE | REGENERATED | REJECTED
+
+  @@unique([runId, ordinal])
+}
+
+model Export {
+  id        String   @id @default(cuid())
+  runId     String
+  run       Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  format    String // MARKDOWN | JSON | ZIP
+  content   String? // Markdown/JSON stored inline (small)
+  createdAt DateTime @default(now())
+}
+
+model DailyUsage {
+  userId String
+  day    DateTime @db.Date
+  runs   Int      @default(0)
+
+  @@id([userId, day])
+}
