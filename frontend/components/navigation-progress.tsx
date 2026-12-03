@@ -26,7 +26,7 @@ export function NavigationProgress() {
         href.startsWith("#") ||
         href.startsWith("http") ||
         anchor.target === "_blank" ||
-        href.includes("/api/runs/") // file downloads
+        href.includes("/api/runs/")
       ) {
         return;
       }
@@ -44,9 +44,9 @@ export function NavigationProgress() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-indigo-950/60"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-[#1D2028]"
     >
-      <div className="animate-nav-bar h-full w-1/2 bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400" />
+      <div className="animate-nav-bar h-full w-1/2 bg-gradient-to-r from-[#F97316] via-[#F59E0B] to-[#22C55E]" />
     </div>
   );
 }

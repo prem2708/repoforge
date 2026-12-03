@@ -31,13 +31,18 @@ export default async function RunsHistoryPage() {
   }));
 
   return (
-    <div className="min-h-screen bg-zinc-950">
+    <div className="min-h-screen bg-[#0B0C0E]">
       <Navbar />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-50">Run History</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Reopen past repository analyses, export tasks, or delete completed runs.
+        <div className="border-b border-[#232730] pb-5">
+          <div className="font-mono text-[11px] uppercase tracking-widest text-[#F97316]">
+            Archive
+          </div>
+          <h1 className="mt-1 font-display text-2xl font-bold text-[#F3F1EC]">
+            Run History
+          </h1>
+          <p className="mt-1 text-sm text-[#9AA0AD]">
+            Reopen past repository analyses, export task bundles, or purge completed runs.
           </p>
         </div>
         <RunsHistoryTable initialRuns={rows} />

@@ -20,7 +20,6 @@ export default async function SettingsPage() {
 
   let dbUser = existingUser;
 
-  // Only call Clerk's external API if name or email is missing locally
   if (!dbUser || !dbUser.email || !dbUser.name) {
     const clerkUser = await currentUser();
     const clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress ?? "";
@@ -50,58 +49,98 @@ export default async function SettingsPage() {
       ? dbUser.preferredExport
       : "zip";
 
+  const userPct =
+    quota.userDailyLimit > 0
+      ? Math.min(100, Math.round((quota.userUsedToday / quota.userDailyLimit) * 100))
+      : 0;
+  const globalPct =
+    quota.globalDailyLimit > 0
+      ? Math.min(100, Math.round((quota.globalUsedToday / quota.globalDailyLimit) * 100))
+      : 0;
+
   return (
-    <div className="min-h-screen bg-zinc-950">
+    <div className="bg-drafting-grid min-h-screen bg-[#0B0C0E]">
       <Navbar />
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-50">Settings & Profile</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Manage your profile details, preferences, and daily usage limits.
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="border-b border-white/10 pb-5">
+          <div className="font-mono text-[11px] uppercase tracking-widest text-[#F97316]">
+            Workspace
+          </div>
+          <h1 className="mt-1 font-display text-2xl font-bold text-[#F3F1EC]">
+            Settings & Profile
+          </h1>
+          <p className="mt-1 text-sm text-[#9AA0AD]">
+            Manage your profile details, defaults, and daily free-tier limits.
           </p>
         </div>
 
-        <SettingsProfileForm
-          initialValues={{
-            name: dbUser.name ?? "User",
-            email: dbUser.email ?? "",
-            role: dbUser.role ?? "",
-            organization: dbUser.organization ?? "",
-            bio: dbUser.bio ?? "",
-            defaultBranch: dbUser.defaultBranch ?? "",
-            preferredExport,
-          }}
-        />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <SettingsProfileForm
+              initialValues={{
+                name: dbUser.name ?? "User",
+                email: dbUser.email ?? "",
+                role: dbUser.role ?? "",
+                organization: dbUser.organization ?? "",
+                bio: dbUser.bio ?? "",
+                defaultBranch: dbUser.defaultBranch ?? "",
+                preferredExport,
+              }}
+            />
+          </div>
 
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-3">
-          <h2 className="text-base font-semibold text-zinc-100">
-            Usage & Limits
-          </h2>
-          <ul className="space-y-2 text-sm text-zinc-300">
-            <li>
-              Daily user quota:{" "}
-              <strong>
-                {quota.userUsedToday} / {quota.userDailyLimit}
-              </strong>{" "}
-              runs used today (UTC)
-            </li>
-            <li>
-              Global daily capacity:{" "}
-              <strong>
-                {quota.globalUsedToday} / {quota.globalDailyLimit}
-              </strong>{" "}
-              runs used today (UTC)
-            </li>
-            <li>Concurrent runs per user: 1 active run at a time</li>
-            <li>
-              Repository visibility: Public GitHub repositories only in v1
-            </li>
-            <li>
-              Data retention: Runs and derived artifacts are purged automatically after{" "}
-              <strong>{retentionDays} days</strong>. Cloned source code is deleted immediately after each job.
-            </li>
-          </ul>
-        </section>
+          <section className="glass-panel h-fit overflow-hidden rounded-xl lg:col-span-4">
+            <div className="border-b border-white/10 bg-white/[0.03] px-5 py-3.5">
+              <h2 className="font-display text-sm font-semibold text-[#F3F1EC]">
+                Usage & Retention Policy
+              </h2>
+            </div>
+            <div className="space-y-4 p-5 text-xs text-[#9AA0AD]">
+              <div>
+                <div className="flex justify-between font-mono text-[#D1D5DB]">
+                  <span>Daily User Quota</span>
+                  <span className="tabular-nums">
+                    {quota.userUsedToday} / {quota.userDailyLimit}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full bg-[#F97316]"
+                    style={{ width: `${userPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between font-mono text-[#D1D5DB]">
+                  <span>Global Daily Pool</span>
+                  <span className="tabular-nums">
+                    {quota.globalUsedToday} / {quota.globalDailyLimit}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full bg-[#38BDF8]"
+                    style={{ width: `${globalPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-t border-white/10 pt-4 leading-relaxed">
+                <div>
+                  <span className="font-mono text-[#F3F1EC]">Concurrency:</span> 1 active run at a time
+                </div>
+                <div>
+                  <span className="font-mono text-[#F3F1EC]">Visibility:</span> Public GitHub repositories only in v1
+                </div>
+                <div>
+                  <span className="font-mono text-[#F3F1EC]">Retention:</span> Runs and artifacts purge after{" "}
+                  <strong className="text-[#F3F1EC]">{retentionDays} days</strong>. Cloned source is deleted immediately after Job A.
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
       </main>
     </div>
   );

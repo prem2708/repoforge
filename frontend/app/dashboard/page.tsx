@@ -2,8 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import type { RunStatus } from "@repoforge/shared";
+import { ArrowUpRight, Layers, ShieldCheck, Terminal } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { NewRunForm } from "@/components/new-run-form";
+import { SpotlightCard } from "@/components/spotlight-card";
 import { RunStatusBadge } from "@/components/status-badge";
 import { prisma } from "@/lib/prisma";
 import { getQuotaStatus } from "@/lib/quota";
@@ -12,11 +14,14 @@ import { shortSha } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+function formatRepoDisplay(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/, "");
+}
+
 export default async function DashboardPage() {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
-  // Run all lookups in a single parallel batch
   const [quota, existingUser, recentRuns, runnerHealth] = await Promise.all([
     getQuotaStatus(userId),
     prisma.user.findUnique({
@@ -49,52 +54,122 @@ export default async function DashboardPage() {
 
   let disabledReason: string | undefined;
   if (quota.hasActiveRun) {
-    disabledReason = "You have an active run in progress. Wait for it to finish before starting another.";
+    disabledReason =
+      "You have an active run in progress. Wait for it to finish before starting another.";
   } else if (quota.userUsedToday >= quota.userDailyLimit) {
     disabledReason = `Daily user quota reached (${quota.userUsedToday}/${quota.userDailyLimit} runs today).`;
   } else if (quota.globalUsedToday >= quota.globalDailyLimit) {
     disabledReason = "Global daily capacity reached. Try again tomorrow (UTC).";
   }
 
+  const userPct =
+    quota.userDailyLimit > 0
+      ? Math.min(100, Math.round((quota.userUsedToday / quota.userDailyLimit) * 100))
+      : 0;
+  const globalPct =
+    quota.globalDailyLimit > 0
+      ? Math.min(100, Math.round((quota.globalUsedToday / quota.globalDailyLimit) * 100))
+      : 0;
+
   return (
-    <div className="min-h-screen bg-zinc-950">
+    <div className="bg-drafting-grid relative min-h-screen overflow-hidden bg-[#0B0C0E]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 right-0 h-[420px] w-[420px] rounded-full bg-[#F97316]/[0.06] blur-[120px]"
+      />
       <Navbar />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-bold text-zinc-50">Task Factory Dashboard</h1>
+      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        {/* Control Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-[#F97316]">
+              Control Plane
+            </div>
+            <h1 className="mt-1 font-display text-2xl font-bold text-[#F3F1EC]">
+              Task Factory Workbench
+            </h1>
+          </div>
           <div
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`glass-pill inline-flex items-center gap-2 rounded-md px-3 py-1.5 font-mono text-xs ${
               runnerHealth.ready
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                ? "border-[#22C55E]/35 text-[#86EFAC]"
+                : "border-[#F59E0B]/35 text-[#FDE68A]"
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                runnerHealth.ready ? "bg-emerald-400" : "bg-amber-400"
+                runnerHealth.ready
+                  ? "bg-[#22C55E] shadow-[0_0_8px_#22C55E]"
+                  : "bg-[#F59E0B]"
               }`}
             />
             {runnerHealth.label}
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700">
-            <div className="text-xs text-zinc-400">Your Daily Runs</div>
-            <div className="mt-1 text-2xl font-bold text-zinc-100">
-              {quota.userUsedToday} / {quota.userDailyLimit}
+        {/* Segmented Glass Telemetry Strip */}
+        <div className="glass-panel grid divide-y divide-white/10 overflow-hidden rounded-xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="group p-4 transition hover:bg-white/[0.03]">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#9AA0AD]">
+              <span>Your Daily Quota</span>
+              <span className="tabular-nums text-[#F3F1EC]">
+                {quota.userUsedToday}/{quota.userDailyLimit}
+              </span>
+            </div>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-[#F97316] transition-all duration-300 group-hover:brightness-110"
+                style={{ width: `${userPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 font-mono text-[11px] text-[#6B7280]">
+              Resets daily at 00:00 UTC
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700">
-            <div className="text-xs text-zinc-400">Global Free-Tier Capacity</div>
-            <div className="mt-1 text-2xl font-bold text-zinc-100">
-              {quota.globalUsedToday} / {quota.globalDailyLimit}
+
+          <div className="group p-4 transition hover:bg-white/[0.03]">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#9AA0AD]">
+              <span>Global Pool Capacity</span>
+              <span className="tabular-nums text-[#F3F1EC]">
+                {quota.globalUsedToday}/{quota.globalDailyLimit}
+              </span>
+            </div>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-[#38BDF8] transition-all duration-300 group-hover:brightness-110"
+                style={{ width: `${globalPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 font-mono text-[11px] text-[#6B7280]">
+              Shared free-tier runner budget
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700">
-            <div className="text-xs text-zinc-400">Active Pipeline Slot</div>
-            <div className="mt-1 text-2xl font-bold text-zinc-100">
-              {quota.hasActiveRun ? "In Use (1/1)" : "Available"}
+
+          <div className="group p-4 transition hover:bg-white/[0.03]">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#9AA0AD]">
+              <span>Concurrency Slot</span>
+              <span
+                className={`font-semibold ${
+                  quota.hasActiveRun ? "text-[#FB923C]" : "text-[#4ADE80]"
+                }`}
+              >
+                {quota.hasActiveRun ? "1 / 1 BUSY" : "AVAILABLE"}
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center gap-2 font-mono text-xs text-[#D1D5DB]">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  quota.hasActiveRun ? "bg-[#F97316] animate-pulse" : "bg-[#22C55E]"
+                }`}
+              />
+              <span>
+                {quota.hasActiveRun
+                  ? "Pipeline execution in flight"
+                  : "Ready for immediate dispatch"}
+              </span>
+            </div>
+            <div className="mt-1.5 font-mono text-[11px] text-[#6B7280]">
+              1 concurrent run per account
             </div>
           </div>
         </div>
@@ -105,48 +180,62 @@ export default async function DashboardPage() {
           defaultBranch={existingUser?.defaultBranch ?? ""}
         />
 
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-zinc-100">Recent Runs</h2>
+        {/* Recent Runs Ledger */}
+        <section className="glass-panel overflow-hidden rounded-xl">
+          <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-[#F3F1EC]">
+                Recent Runs
+              </h2>
+              <span className="rounded border border-white/10 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-[#9AA0AD]">
+                {recentRuns.length}
+              </span>
+            </div>
             <Link
               href="/runs"
-              className="text-xs font-medium text-indigo-400 transition hover:text-indigo-300"
+              className="group inline-flex items-center gap-1 font-mono text-xs text-[#FB923C] transition hover:text-[#FDBA74]"
             >
-              View all runs
+              All runs
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
           </div>
 
           {recentRuns.length === 0 ? (
-            <p className="text-sm text-zinc-400">
+            <div className="p-8 text-center text-sm text-[#9AA0AD]">
               No runs yet. Submit a public GitHub repository above to generate your first five tasks.
-            </p>
+            </div>
           ) : (
-            <div className="divide-y divide-zinc-800">
+            <div className="divide-y divide-white/10">
               {recentRuns.map((run) => (
                 <div
                   key={run.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 transition hover:bg-zinc-900/40"
+                  className="row-hover group flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <Link
                       href={`/runs/${run.id}`}
-                      className="text-sm font-medium text-zinc-100 transition hover:text-indigo-400"
+                      className="block truncate font-mono text-sm font-medium text-[#F3F1EC] transition group-hover:text-[#FB923C]"
                     >
-                      {run.repoUrl}
+                      {formatRepoDisplay(run.repoUrl)}
                     </Link>
-                    <div className="mt-0.5 flex items-center gap-3 text-xs text-zinc-500">
-                      <code>{shortSha(run.commitSha)}</code>
-                      <span>{run._count.tasks} tasks</span>
-                      <span>{run.createdAt.toISOString().slice(0, 10)}</span>
+                    <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#6B7280]">
+                      <code className="chip-hover rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-[#D1D5DB]">
+                        {shortSha(run.commitSha)}
+                      </code>
+                      <span className="tabular-nums">{run._count.tasks} tasks</span>
+                      <span className="tabular-nums">
+                        {run.createdAt.toISOString().slice(0, 10)}
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     <RunStatusBadge status={run.status as RunStatus} />
                     <Link
                       href={`/runs/${run.id}`}
-                      className="rounded-md border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 transition hover:bg-zinc-800"
+                      className="glass-pill group/btn inline-flex items-center gap-1 rounded px-2.5 py-1 font-mono text-xs text-[#D1D5DB] hover:text-[#F3F1EC]"
                     >
                       Inspect
+                      <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
                     </Link>
                   </div>
                 </div>
@@ -154,6 +243,40 @@ export default async function DashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Quick Workbench Guardrails */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <SpotlightCard accent="copper" className="group p-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[#F3F1EC]">
+              <Terminal className="h-3.5 w-3.5 text-[#F97316] transition-transform duration-200 group-hover:scale-110" />
+              Allowlisted Verification
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9AA0AD]">
+              Runs <code className="text-[#D1D5DB]">npm/pnpm/yarn/bun test</code> or{" "}
+              <code className="text-[#D1D5DB]">pytest</code> in Job A before AI synthesis starts.
+            </p>
+          </SpotlightCard>
+
+          <SpotlightCard accent="green" className="group p-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[#F3F1EC]">
+              <Layers className="h-3.5 w-3.5 text-[#22C55E] transition-transform duration-200 group-hover:scale-110" />
+              Vector Diversity Gate
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9AA0AD]">
+              Cosine similarity ≤ 0.82 and module Jaccard checks enforce five distinct features.
+            </p>
+          </SpotlightCard>
+
+          <SpotlightCard accent="copper" className="group p-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[#F3F1EC]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#F97316] transition-transform duration-200 group-hover:scale-110" />
+              Zero Source Retention
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9AA0AD]">
+              Cloned repos are wiped right after Job A; only sanitized maps & specs persist.
+            </p>
+          </SpotlightCard>
+        </div>
       </main>
     </div>
   );
