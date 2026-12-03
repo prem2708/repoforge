@@ -1,27 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
-import { IBM_Plex_Sans, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { JetBrains_Mono, Poppins } from "next/font/google";
 import { MotionProvider } from "@/components/motion-provider";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { isClerkConfigured } from "@/lib/clerk-env";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+const poppins = Poppins({
   subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["500", "600", "700"],
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-poppins",
   weight: ["400", "500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
   weight: ["400", "500", "600", "700"],
 });
 
@@ -41,7 +35,7 @@ export default function RootLayout({
   const content = (
     <html
       lang="en"
-      className={`dark ${spaceGrotesk.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${poppins.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body
